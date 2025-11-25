@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Report Incident - Environmental Monitoring{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<style>
+    #map {
+        height: 400px;
+        width: 100%;
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+    }
+    .loading {
+        display: none;
+    }
+    .location-marker {
+        background: transparent !important;
+        border: none !important;
+    }
+    .gps-accuracy {
+        font-size: 0.8rem;
+        color: #6c757d;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h4><i class="fas fa-exclamation-triangle"></i> Report Environmental Incident</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="" enctype="multipart/form-data" id="reportForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.title.label(class="form-label") }}
+                                {{ form.title(class="form-control", placeholder="Brief title of the incident") }}
+                                {% if form.title.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.title.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="mb-3">
+                                {{ form.description.label(class="form-label") }}
+                                {{ form.description(class="form-control", rows="5", placeholder="Detailed description of what you observed...") }}
+                                {% if form.description.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.description.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <small class="form-text text-muted">
+                                    You can write in English or Chichewa. Our AI will automatically categorize your report.
+                                </small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                {{ form.photo.label(class="form-label") }}
+                                {{ form.photo(class="form-control") }}
+                                {% if form.photo.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.photo.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <small class="form-text text-muted">
+                                    Upload photo evidence (JPG, PNG, GIF, max 5MB)
+                                </small>
+                                <div id="photoPreview" class="mt-2"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Location *</label>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <small class="text-muted">Click on map or use GPS to set location</small>
+                                    <button type="button" id="getLocation" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-location-arrow"></i> Use Precise GPS
+                                    </button>
+                                </div>
+                                <div id="map"></div>
+                                <div class="mt-1">
+                                    <span id="locationStatus" class="small text-info"></span>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    {{ form.latitude.label(class="form-label") }}
+                                    {{ form.latitude(class="form-control", id="latitude", readonly=true, required=true) }}
+                                    <div class="invalid-feedback">Please set location on map</div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    {{ form.longitude.label(class="form-label") }}
+                                    {{ form.longitude(class="form-control", id="longitude", readonly=true, required=true) }}
+                                    <div class="invalid-feedback">Please set location on map</div>
+                                </div>
+                            </div>
+                            
+                            <div class="alert alert-info">
+                                <h6><i class="fas fa-info-circle"></i> Location Tips</h6>
+                                <ul class="small mb-0">
+                                    <li>Use "Precise GPS" for accurate location</li>
+                                    <li>Drag the red marker to fine-tune position</li>
+                                    <li>Blue circle shows location accuracy</li>
+                                    <li>Your district: <strong>{{ current_user.district }}</strong></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg" id="submitBtn">
+                            <i class="fas fa-paper-plane"></i> Submit Report
+                        </button>
+                        <div class="loading text-center mt-2" id="loadingSpinner">
+                            <div class="spinner-border text-success" role="status">
+                                <span class="visually-hidden">Submitting report...</span>
+                            </div>
+                            <p class="mt-2">Submitting your report...</p>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('📍 Initializing enhanced report form with GPS...');
+        
+        // Initialize GPS functionality
+        initGPSForReportForm();
+        
+        // Photo preview
+        const photoInput = document.querySelector('input[type="file"]');
+        const photoPreview = document.getElementById('photoPreview');
+        
+        photoInput.addEventListener('change', function() {
+            photoPreview.innerHTML = '';
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.style.maxWidth = '200px';
+                    img.style.maxHeight = '150px';
+                    img.className = 'img-thumbnail mt-2';
+                    photoPreview.appendChild(img);
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+        
+        // Show loading state on form submission
+        const form = document.getElementById('reportForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        
+        form.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            loadingSpinner.style.display = 'block';
+        });
+    });
+</script>
+{% endblock %}

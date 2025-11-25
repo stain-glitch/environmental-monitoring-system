@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}District Map - Environmental Monitoring{% endblock %}
+
+{% block extra_css %}
+<style>
+    #citizenMap {
+        height: 600px;
+        width: 100%;
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+    }
+    .map-container {
+        position: relative;
+    }
+    .map-overlay {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1000;
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        max-width: 250px;
+    }
+    .district-highlight {
+        background: linear-gradient(135deg, #198754, #0d6efd);
+        color: white;
+        padding: 10px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+    .incident-summary {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2><i class="fas fa-map-marked-alt"></i> {{ current_user.district }} District Environmental Map</h2>
+                <p class="text-muted mb-0">Monitor environmental incidents and activities in your district</p>
+            </div>
+            <div>
+                <a href="{{ url_for('report_incident') }}" class="btn btn-success">
+                    <i class="fas fa-plus"></i> Report Incident
+                </a>
+                <a href="{{ url_for('report_history') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-history"></i> My Reports
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- District Summary -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body text-center">
+                <h4 id="totalReports">-</h4>
+                <p>Total Reports</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body text-center">
+                <h4 id="pendingReports">-</h4>
+                <p>Pending</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body text-center">
+                <h4 id="verifiedReports">-</h4>
+                <p>Verified</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body text-center">
+                <h4 id="resolvedReports">-</h4>
+                <p>Resolved</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-map"></i> District Incident Map</h5>
+            </div>
+            <div class="card-body">
+                <div class="map-container">
+                    <div id="citizenMap" 
+                         data-user-id="{{ current_user.id }}" 
+                         data-district="{{ current_user.district }}"></div>
+                    <div class="map-overlay">
+                        <div class="district-highlight text-center">
+                            <h6 class="mb-1">{{ current_user.district }} District</h6>
+                            <small>Your Community Area</small>
+                        </div>
+                        <h6>Legend</h6>
+                        <div class="d-flex align-items-center mb-1">
+                            <div style="width: 12px; height: 12px; background-color: orange; border: 2px solid white; border-radius: 50%; margin-right: 5px;"></div>
+                            <small>Pending</small>
+                        </div>
+                        <div class="d-flex align-items-center mb-1">
+                            <div style="width: 12px; height: 12px; background-color: blue; border: 2px solid white; border-radius: 50%; margin-right: 5px;"></div>
+                            <small>Verified</small>
+                        </div>
+                        <div class="d-flex align-items-center mb-1">
+                            <div style="width: 12px; height: 12px; background-color: green; border: 2px solid white; border-radius: 50%; margin-right: 5px;"></div>
+                            <small>Resolved</small>
+                        </div>
+                        <div class="d-flex align-items-center">
+                            <div style="width: 12px; height: 12px; background-color: red; border: 2px solid white; border-radius: 50%; margin-right: 5px;"></div>
+                            <small>Unresolved</small>
+                        </div>
+                        <hr class="my-2">
+                        <div class="text-center">
+                            <small class="text-muted">
+                                <i class="fas fa-user me-1"></i>
+                                Your reports are highlighted
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Incident Filter -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">Filter Incidents</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <select class="form-select form-select-sm" id="statusFilter" onchange="filterDistrictIncidents()">
+                                            <option value="all">All Status</option>
+                                            <option value="pending">Pending</option>
+                                            <option value="verified">Verified</option>
+                                            <option value="resolved">Resolved</option>
+                                            <option value="unresolved">Unresolved</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <select class="form-select form-select-sm" id="categoryFilter" onchange="filterDistrictIncidents()">
+                                            <option value="all">All Categories</option>
+                                            <option value="deforestation">Deforestation</option>
+                                            <option value="charcoal_burning">Charcoal Burning</option>
+                                            <option value="pollution">Pollution</option>
+                                            <option value="poaching">Poaching</option>
+                                            <option value="illegal_mining">Illegal Mining</option>
+                                            <option value="illegal_dumping">Illegal Dumping</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">Quick Actions</h6>
+                            </div>
+                            <div class="card-body">
+                                <button class="btn btn-sm btn-outline-primary me-2" onclick="zoomToDistrict()">
+                                    <i class="fas fa-search-location"></i> Zoom to District
+                                </button>
+                                <button class="btn btn-sm btn-outline-success" onclick="refreshIncidents()">
+                                    <i class="fas fa-sync-alt"></i> Refresh Map
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        initCitizenMap();
+        loadDistrictStats();
+    });
+
+    function loadDistrictStats() {
+        fetch('/api/citizen/district-stats')
+            .then(response => response.json())
+            .then(stats => {
+                document.getElementById('totalReports').textContent = stats.total_reports;
+                document.getElementById('pendingReports').textContent = stats.pending;
+                document.getElementById('verifiedReports').textContent = stats.total_reports - stats.pending - stats.resolved;
+                document.getElementById('resolvedReports').textContent = stats.resolved;
+            })
+            .catch(error => {
+                console.error('Error loading district stats:', error);
+            });
+    }
+
+    function filterDistrictIncidents() {
+        const statusFilter = document.getElementById('statusFilter').value;
+        const categoryFilter = document.getElementById('categoryFilter').value;
+        
+        // Reload incidents with filters
+        loadCitizenIncidents();
+    }
+
+    function zoomToDistrict() {
+        const districtCoords = getDistrictCoordinates('{{ current_user.district }}');
+        map.setView([districtCoords.lat, districtCoords.lng], 10);
+    }
+
+    function refreshIncidents() {
+        loadCitizenIncidents();
+        loadDistrictStats();
+    }
+
+    // Auto-refresh every 2 minutes
+    setInterval(refreshIncidents, 120000);
+</script>
+{% endblock %}

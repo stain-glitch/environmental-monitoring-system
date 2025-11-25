@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Public Reports - Environmental Monitoring{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row mb-5">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+                    <li class="breadcrumb-item active">Public Reports</li>
+                </ol>
+            </nav>
+            
+            <div class="d-flex justify-content-between align-items-center">
+                <h1 class="display-5 fw-bold">Public Reports</h1>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-arrow-left me-2"></i>Back to Home
+                </a>
+            </div>
+            <p class="lead text-muted">Verified and resolved environmental incidents across Malawi</p>
+        </div>
+    </div>
+
+    {% if reports.items %}
+    <div class="row g-4 mb-5">
+        {% for report in reports.items %}
+        <div class="col-lg-4 col-md-6">
+            <div class="card report-card h-100">
+                {% if report.photo_path %}
+                <img src="{{ url_for('static', filename='uploads/' + report.photo_path) }}" 
+                     class="card-img-top" 
+                     alt="{{ report.title }}"
+                     style="height: 200px; object-fit: cover;">
+                {% else %}
+                <div class="card-img-top bg-secondary d-flex align-items-center justify-content-center" 
+                     style="height: 200px;">
+                    <i class="fas fa-image fa-3x text-white-50"></i>
+                </div>
+                {% endif %}
+                
+                <span class="category-badge badge bg-{{ 'success' if report.status == 'resolved' else 'info' }}">
+                    {{ report.category|replace('_', ' ')|title }}
+                </span>
+                
+                <div class="card-body">
+                    <h5 class="card-title">{{ report.title }}</h5>
+                    <p class="card-text text-muted">{{ report.description[:150] }}{% if report.description|length > 150 %}...{% endif %}</p>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-muted">
+                            <i class="fas fa-map-marker-alt me-1"></i>
+                            {{ report.district }}
+                        </small>
+                        <small class="text-muted">
+                            {{ report.created_at.strftime('%b %d, %Y') }}
+                        </small>
+                    </div>
+                    
+                    <div class="mt-3">
+                        {% if report.status == 'resolved' %}
+                        <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Resolved</span>
+                        {% else %}
+                        <span class="badge bg-info"><i class="fas fa-check me-1"></i>Verified</span>
+                        {% endif %}
+                        
+                        <span class="badge bg-light text-dark ms-1">
+                            {{ (report.confidence_score * 100)|round }}% Match
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    <nav aria-label="Report pagination">
+        <ul class="pagination justify-content-center">
+            {% if reports.has_prev %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('public_reports', page=reports.prev_num) }}">Previous</a>
+            </li>
+            {% endif %}
+            
+            {% for page_num in reports.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=3) %}
+                {% if page_num %}
+                    <li class="page-item {% if page_num == reports.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('public_reports', page=page_num) }}">{{ page_num }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                {% endif %}
+            {% endfor %}
+            
+            {% if reports.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('public_reports', page=reports.next_num) }}">Next</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+        <h4>No Public Reports Available</h4>
+        <p class="text-muted">There are currently no verified or resolved reports to display.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Home</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

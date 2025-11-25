@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}Report Details - Environmental Monitoring{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-image {
+        max-height: 400px;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+    .verification-actions {
+        border-left: 3px solid #0d6efd;
+        padding-left: 15px;
+    }
+    .confidence-meter {
+        height: 10px;
+        border-radius: 5px;
+        background: #e9ecef;
+        overflow: hidden;
+    }
+    .confidence-fill {
+        height: 100%;
+        border-radius: 5px;
+    }
+    .location-map {
+        height: 300px;
+        border-radius: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('admin_reports') }}">Reports</a></li>
+                <li class="breadcrumb-item active">Report Details</li>
+            </ol>
+        </nav>
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-file-alt"></i> Report Details</h2>
+            <a href="{{ url_for('admin_reports') }}" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left"></i> Back to Reports
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Report Details -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ report.title }}</h5>
+                <span class="badge bg-{{ 'success' if report.status == 'resolved' else 'info' if report.status == 'verified' else 'warning' if report.status == 'pending' else 'danger' }}">
+                    {{ report.status|upper }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6>Basic Information</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Category:</th>
+                                <td>
+                                    <span class="badge bg-info">{{ report.category|replace('_', ' ')|title }}</span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Confidence:</th>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="confidence-meter w-50 me-2">
+                                            <div class="confidence-fill bg-{{ 'success' if report.confidence_score > 0.7 else 'warning' if report.confidence_score > 0.4 else 'danger' }}" 
+                                                 style="width: {{ (report.confidence_score * 100)|round }}%"></div>
+                                        </div>
+                                        <span>{{ (report.confidence_score * 100)|round }}%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>District:</th>
+                                <td>{{ report.district }}</td>
+                            </tr>
+                            <tr>
+                                <th>Reporter:</th>
+                                <td>{{ report.reporter.username }}</td>
+                            </tr>
+                            <tr>
+                                <th>Reported:</th>
+                                <td>{{ report.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Location Details</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Latitude:</th>
+                                <td>{{ report.latitude }}</td>
+                            </tr>
+                            <tr>
+                                <th>Longitude:</th>
+                                <td>{{ report.longitude }}</td>
+                            </tr>
+                            <tr>
+                                <th>Location:</th>
+                                <td>
+                                    <a href="https://maps.google.com/?q={{ report.latitude }},{{ report.longitude }}" 
+                                       target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-external-link-alt"></i> View on Google Maps
+                                    </a>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <h6>Incident Description</h6>
+                <div class="alert alert-light border">
+                    <p class="mb-0">{{ report.description }}</p>
+                </div>
+
+                {% if report.photo_path %}
+                <h6>Photo Evidence</h6>
+                <div class="text-center">
+                    <img src="{{ url_for('static', filename='uploads/' + report.photo_path) }}" 
+                         alt="Report Photo" 
+                         class="report-image img-fluid shadow">
+                </div>
+                {% endif %}
+
+                <!-- Location Map -->
+                <h6 class="mt-4">Incident Location</h6>
+                <div id="locationMap" class="location-map"></div>
+            </div>
+        </div>
+
+        <!-- Admin Notes History -->
+        {% if report.admin_notes %}
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0">Admin Notes</h6>
+            </div>
+            <div class="card-body">
+                <p>{{ report.admin_notes }}</p>
+                <small class="text-muted">
+                    Last updated by {{ report.verifier.username if report.verifier else 'System' }} 
+                    on {{ report.verified_at.strftime('%Y-%m-%d %H:%M') if report.verified_at else 'N/A' }}
+                </small>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Verification Actions -->
+    <div class="col-md-4">
+        <div class="card verification-actions">
+            <div class="card-header bg-warning text-white">
+                <h6 class="mb-0"><i class="fas fa-tasks"></i> Verification Actions</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.status.label(class="form-label") }}
+                        {{ form.status(class="form-select") }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.admin_notes.label(class="form-label") }}
+                        {{ form.admin_notes(class="form-control", rows="6", placeholder="Add verification notes, action taken, or reasons for status change...") }}
+                        <small class="form-text text-muted">
+                            These notes will be visible to the reporter and other admins.
+                        </small>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        {{ form.submit(class="btn btn-primary") }}
+                        
+                        {% if report.status == 'pending' %}
+                        <button type="button" class="btn btn-success" onclick="quickAction('verify')">
+                            <i class="fas fa-check-circle"></i> Quick Verify
+                        </button>
+                        <button type="button" class="btn btn-danger" onclick="quickAction('reject')">
+                            <i class="fas fa-times-circle"></i> Quick Reject
+                        </button>
+                        {% endif %}
+                        
+                        <a href="{{ url_for('admin_reports') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card mt-4">
+            <div class="card-header bg-light">
+                <h6 class="mb-0">Reporter Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <i class="fas fa-user-circle fa-3x text-muted"></i>
+                    <h6 class="mt-2">{{ report.reporter.username }}</h6>
+                    <small class="text-muted">{{ report.reporter.district }} District</small>
+                </div>
+                <table class="table table-sm">
+                    <tr>
+                        <th>Total Reports:</th>
+                        <td>{{ report.reporter.reports.count() }}</td>
+                    </tr>
+                    <tr>
+                        <th>Verified Reports:</th>
+                        <td>{{ report.reporter.reports.filter_by(status='verified').count() }}</td>
+                    </tr>
+                    <tr>
+                        <th>Resolved Reports:</th>
+                        <td>{{ report.reporter.reports.filter_by(status='resolved').count() }}</td>
+                    </tr>
+                    <tr>
+                        <th>Member Since:</th>
+                        <td>{{ report.reporter.created_at.strftime('%Y-%m-%d') }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize location map
+        const locationMap = L.map('locationMap').setView([{{ report.latitude }}, {{ report.longitude }}], 15);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(locationMap);
+        
+        // Add incident marker
+        L.marker([{{ report.latitude }}, {{ report.longitude }}], {
+            icon: L.divIcon({
+                className: 'incident-marker',
+                html: '<div style="background-color: #dc3545; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 10px rgba(0,0,0,0.3);"></div>',
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+            })
+        }).addTo(locationMap)
+          .bindPopup('<strong>Incident Location</strong><br>{{ report.title }}')
+          .openPopup();
+    });
+
+    function quickAction(action) {
+        const statusField = document.getElementById('status');
+        const notesField = document.getElementById('admin_notes');
+        
+        if (action === 'verify') {
+            statusField.value = 'verified';
+            notesField.value = 'Report verified by admin. Incident confirmed and under review.';
+        } else if (action === 'reject') {
+            statusField.value = 'unresolved';
+            notesField.value = 'Report rejected. Reason: Requires more evidence or falls outside scope.';
+        }
+        
+        // Submit the form
+        document.querySelector('form').submit();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Environmental Monitoring{% endblock %}
+
+{% block extra_css %}
+<style>
+    .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+    }
+    .analytics-card {
+        transition: transform 0.2s ease;
+    }
+    .analytics-card:hover {
+        transform: translateY(-2px);
+    }
+    .export-buttons {
+        margin-bottom: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-chart-line"></i> Analytics Dashboard</h2>
+            <div class="export-buttons">
+                <button class="btn btn-outline-danger" onclick="exportReport('pdf')">
+                    <i class="fas fa-file-pdf"></i> Export PDF
+                </button>
+                <button class="btn btn-outline-success" onclick="exportReport('csv')">
+                    <i class="fas fa-file-csv"></i> Export CSV
+                </button>
+                <button class="btn btn-outline-primary" onclick="refreshAnalytics()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
+        </div>
+        <p class="text-muted">Comprehensive analytics and insights from environmental incident reports.</p>
+    </div>
+</div>
+
+<!-- Statistics Overview -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card analytics-card text-white bg-primary">
+            <div class="card-body text-center">
+                <h3 id="totalReports">-</h3>
+                <p>Total Reports</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card analytics-card text-white bg-warning">
+            <div class="card-body text-center">
+                <h3 id="pendingReports">-</h3>
+                <p>Pending Review</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card analytics-card text-white bg-success">
+            <div class="card-body text-center">
+                <h3 id="resolvedReports">-</h3>
+                <p>Resolved</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card analytics-card text-white bg-info">
+            <div class="card-body text-center">
+                <h3 id="activeDistricts">-</h3>
+                <p>Active Districts</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card analytics-card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Incident Categories</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+                <div id="categoryChartError" class="text-danger text-center mt-2" style="display: none;">
+                    Error loading category data
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card analytics-card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-bar"></i> District Distribution</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="districtChart"></canvas>
+                </div>
+                <div id="districtChartError" class="text-danger text-center mt-2" style="display: none;">
+                    Error loading district data
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card analytics-card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line"></i> Reports Over Time</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="temporalChart"></canvas>
+                </div>
+                <div id="temporalChartError" class="text-danger text-center mt-2" style="display: none;">
+                    Error loading temporal data
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card analytics-card">
+            <div class="card-header bg-warning text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-area"></i> Status Distribution</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="statusChart"></canvas>
+                </div>
+                <div id="statusChartError" class="text-danger text-center mt-2" style="display: none;">
+                    Error loading status data
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Data Tables -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-table"></i> Top Categories</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm" id="categoryTable">
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>Count</th>
+                                <th>Percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="categoryTableBody">
+                            <tr>
+                                <td colspan="3" class="text-center">Loading data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-table"></i> District Performance</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm" id="districtTable">
+                        <thead>
+                            <tr>
+                                <th>District</th>
+                                <th>Reports</th>
+                                <th>Resolved</th>
+                                <th>Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="districtTableBody">
+                            <tr>
+                                <td colspan="4" class="text-center">Loading data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Initializing analytics dashboard...');
+        loadAnalyticsOverview();
+        initCharts();
+        loadDataTables();
+    });
+
+    function refreshAnalytics() {
+        console.log('Refreshing analytics...');
+        loadAnalyticsOverview();
+        initCharts();
+        loadDataTables();
+    }
+
+    function loadAnalyticsOverview() {
+        fetch('/api/analytics/overview')
+            .then(response => {
+                if (!response.ok) throw new Error('Network response was not ok');
+                return response.json();
+            })
+            .then(data => {
+                document.getElementById('totalReports').textContent = data.total_reports;
+                document.getElementById('pendingReports').textContent = data.pending_reports;
+                document.getElementById('resolvedReports').textContent = data.resolved_reports;
+                document.getElementById('activeDistricts').textContent = data.active_districts;
+            })
+            .catch(error => {
+                console.error('Error loading analytics overview:', error);
+                document.getElementById('totalReports').textContent = 'Error';
+                document.getElementById('pendingReports').textContent = 'Error';
+                document.getElementById('resolvedReports').textContent = 'Error';
+                document.getElementById('activeDistricts').textContent = 'Error';
+            });
+    }
+
+    function loadDataTables() {
+        // Load category table data
+        fetch('/api/analytics/category-distribution')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('categoryTableBody');
+                tbody.innerHTML = '';
+                
+                const total = data.reduce((sum, item) => sum + item.count, 0);
+                
+                data.forEach(item => {
+                    const percentage = total > 0 ? ((item.count / total) * 100).toFixed(1) : 0;
+                    const row = `
+                        <tr>
+                            <td>${item.category.replace('_', ' ').toUpperCase()}</td>
+                            <td>${item.count}</td>
+                            <td>${percentage}%</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+            })
+            .catch(error => {
+                console.error('Error loading category table:', error);
+                document.getElementById('categoryTableBody').innerHTML = '<tr><td colspan="3" class="text-center text-danger">Error loading data</td></tr>';
+            });
+
+        // Load district table data
+        fetch('/api/analytics/district-performance')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('districtTableBody');
+                tbody.innerHTML = '';
+                
+                data.forEach(item => {
+                    const resolutionRate = item.total > 0 ? ((item.resolved / item.total) * 100).toFixed(1) : 0;
+                    const row = `
+                        <tr>
+                            <td>${item.district}</td>
+                            <td>${item.total}</td>
+                            <td>${item.resolved}</td>
+                            <td>${resolutionRate}%</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+            })
+            .catch(error => {
+                console.error('Error loading district table:', error);
+                document.getElementById('districtTableBody').innerHTML = '<tr><td colspan="4" class="text-center text-danger">Error loading data</td></tr>';
+            });
+    }
+</script>
+{% endblock %}

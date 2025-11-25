@@ -1,0 +1,11 @@
+Flask
+Flask-SQLAlchemy
+Flask-Login
+Flask-WTF
+WTForms
+Werkzeug
+mysql-connector-python
+spacy
+tensorflow
+geopy
+python-dotenv

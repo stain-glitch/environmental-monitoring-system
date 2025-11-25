@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Environmental Monitoring{% endblock %}
+
+{% block content %}
+<div class="row align-items-center min-vh-50 py-5">
+    <div class="col-lg-6">
+        <h1 class="display-4 fw-bold text-success">Protecting Malawi's Environment Together</h1>
+        <p class="lead">Report environmental incidents in your community and help authorities take action against deforestation, pollution, poaching, and other environmental abuses.</p>
+        
+        <div class="row mt-4">
+            <div class="col-md-6 mb-3">
+                <div class="d-flex">
+                    <i class="fas fa-tree fa-2x text-success me-3"></i>
+                    <div>
+                        <h5>Combat Deforestation</h5>
+                        <p class="text-muted">Report illegal logging and charcoal burning</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="d-flex">
+                    <i class="fas fa-trash fa-2x text-success me-3"></i>
+                    <div>
+                        <h5>Stop Pollution</h5>
+                        <p class="text-muted">Report illegal dumping and pollution incidents</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="d-flex">
+                    <i class="fas fa-paw fa-2x text-success me-3"></i>
+                    <div>
+                        <h5>Protect Wildlife</h5>
+                        <p class="text-muted">Report poaching and illegal wildlife trade</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="d-flex">
+                    <i class="fas fa-map-marker-alt fa-2x text-success me-3"></i>
+                    <div>
+                        <h5>GPS Tracking</h5>
+                        <p class="text-muted">Pinpoint exact locations of incidents</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            {% if not current_user.is_authenticated %}
+                <a href="{{ url_for('register') }}" class="btn btn-success btn-lg me-3">
+                    <i class="fas fa-user-plus"></i> Join Now
+                </a>
+                <a href="{{ url_for('login') }}" class="btn btn-outline-success btn-lg">
+                    <i class="fas fa-sign-in-alt"></i> Login
+                </a>
+            {% else %}
+                {% if current_user.is_admin() %}
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-success btn-lg">
+                        <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('citizen_dashboard') }}" class="btn btn-success btn-lg">
+                        <i class="fas fa-tachometer-alt"></i> My Dashboard
+                    </a>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="col-lg-6">
+        <div class="card shadow">
+            <div class="card-body p-0">
+                <div id="homeMap" style="height: 400px; border-radius: 0.375rem;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-12">
+        <h2 class="text-center mb-4">How It Works</h2>
+        <div class="row text-center">
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-success mb-3">
+                            <i class="fas fa-edit fa-3x"></i>
+                        </div>
+                        <h4>1. Report</h4>
+                        <p>Submit incident details with description, photos, and location using our web form or mobile device.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-success mb-3">
+                            <i class="fas fa-robot fa-3x"></i>
+                        </div>
+                        <h4>2. AI Analysis</h4>
+                        <p>Our system automatically categorizes your report using artificial intelligence in English or Chichewa.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="text-success mb-3">
+                            <i class="fas fa-check-circle fa-3x"></i>
+                        </div>
+                        <h4>3. Action</h4>
+                        <p>Authorities review verified reports and take appropriate action to resolve environmental issues.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Initialize home page map
+document.addEventListener('DOMContentLoaded', function() {
+    const map = L.map('homeMap').setView([-13.2543, 34.3015], 7); // Center on Malawi
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Add some sample markers for major cities
+    const cities = [
+        { name: 'Lilongwe', coords: [-13.9626, 33.7741] },
+        { name: 'Blantyre', coords: [-15.7861, 35.0058] },
+        { name: 'Mzuzu', coords: [-11.435, 34.0086] },
+        { name: 'Zomba', coords: [-15.3761, 35.3356] }
+    ];
+    
+    cities.forEach(city => {
+        L.marker(city.coords)
+            .addTo(map)
+            .bindPopup(`<strong>${city.name}</strong><br>Environmental Monitoring Active`);
+    });
+});
+</script>
+{% endblock %}

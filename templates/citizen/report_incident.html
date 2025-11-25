@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Report Incident{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 300px;
+        border-radius: 0.375rem;
+        border: 1px solid #dee2e6;
+    }
+    .location-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1000;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h4 class="card-title mb-0">
+                    <i class="fas fa-plus-circle"></i> Report Environmental Incident
+                </h4>
+                <p class="mb-0 mt-1">Help protect {{ current_user.district }} District's environment</p>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="" enctype="multipart/form-data" id="incidentForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                {{ form.title.label(class="form-label") }}
+                                {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else ""), placeholder="Brief description of the incident") }}
+                                {% for error in form.title.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            
+                            <div class="mb-3">
+                                {{ form.description.label(class="form-label") }}
+                                {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="5", placeholder="Provide detailed description of what you observed. You can write in English or Chichewa...") }}
+                                {% for error in form.description.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                                <div class="form-text">
+                                    Our AI will automatically categorize your report based on the description.
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                {{ form.photo.label(class="form-label") }}
+                                {{ form.photo(class="form-control" + (" is-invalid" if form.photo.errors else ""), accept=".jpg,.jpeg,.png") }}
+                                {% for error in form.photo.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                                <div class="form-text">
+                                    Upload clear photos of the incident (optional but recommended)
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-header">
+                                    <h6 class="card-title mb-0">Location Details</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label">Current District</label>
+                                        <input type="text" class="form-control" value="{{ current_user.district }}" readonly>
+                                        <div class="form-text">Reports are linked to your registered district</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.latitude.label(class="form-label") }}
+                                        {{ form.latitude(class="form-control" + (" is-invalid" if form.latitude.errors else ""), id="latitude", readonly=true) }}
+                                        {% for error in form.latitude.errors %}
+                                            <div class="invalid-feedback">{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.longitude.label(class="form-label") }}
+                                        {{ form.longitude(class="form-control" + (" is-invalid" if form.longitude.errors else ""), id="longitude", readonly=true) }}
+                                        {% for error in form.longitude.errors %}
+                                            <div class="invalid-feedback">{{ error }}</div>
+                                        {% endfor %}
+                                    </div>
+                                    
+                                    <button type="button" id="getLocation" class="btn btn-outline-success w-100">
+                                        <i class="fas fa-crosshairs"></i> Use Current Location
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="card-title mb-0">Select Incident Location</h6>
+                                </div>
+                                <div class="card-body p-0 position-relative">
+                                    <button type="button" id="locateMe" class="btn btn-sm btn-success location-btn">
+                                        <i class="fas fa-location-arrow"></i> Locate Me
+                                    </button>
+                                    <div id="map"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="{{ url_for('citizen_dashboard') }}" class="btn btn-secondary me-md-2">
+                                    <i class="fas fa-times"></i> Cancel
+                                </a>
+                                {{ form.submit(class="btn btn-success btn-lg") }}
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let map;
+let marker;
+let defaultLat = -13.9626; // Lilongwe
+let defaultLng = 33.7741;
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize map
+    map = L.map('map').setView([defaultLat, defaultLng], 10);
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Add click event to map
+    map.on('click', function(e) {
+        updateMarker(e.latlng.lat, e.latlng.lng);
+    });
+    
+    // Locate me button
+    document.getElementById('locateMe').addEventListener('click', function() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                updateMarker(lat, lng);
+                map.setView([lat, lng], 15);
+            }, function(error) {
+                alert('Unable to get your location. Please allow location access.');
+            });
+        } else {
+            alert('Geolocation is not supported by your browser.');
+        }
+    });
+    
+    // Get location button
+    document.getElementById('getLocation').addEventListener('click', function() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                updateMarker(lat, lng);
+                map.setView([lat, lng], 15);
+            }, function(error) {
+                alert('Unable to get your location. Please allow location access.');
+            });
+        } else {
+            alert('Geolocation is not supported by your browser.');
+        }
+    });
+    
+    function updateMarker(lat, lng) {
+        // Remove existing marker
+        if (marker) {
+            map.removeLayer(marker);
+        }
+        
+        // Add new marker
+        marker = L.marker([lat, lng]).addTo(map)
+            .bindPopup('Incident Location<br>Lat: ' + lat.toFixed(6) + '<br>Lng: ' + lng.toFixed(6))
+            .openPopup();
+        
+        // Update form fields
+        document.getElementById('latitude').value = lat.toFixed(6);
+        document.getElementById('longitude').value = lng.toFixed(6);
+    }
+    
+    // Set initial marker if coordinates exist
+    const initialLat = document.getElementById('latitude').value;
+    const initialLng = document.getElementById('longitude').value;
+    
+    if (initialLat && initialLng) {
+        updateMarker(parseFloat(initialLat), parseFloat(initialLng));
+        map.setView([parseFloat(initialLat), parseFloat(initialLng)], 15);
+    } else {
+        // Use default location (center of Malawi)
+        updateMarker(defaultLat, defaultLng);
+    }
+});
+</script>
+{% endblock %}

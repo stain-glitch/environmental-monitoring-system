@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Environmental Monitoring{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-tachometer-alt"></i> Admin Dashboard</h2>
+        <p class="text-muted">System overview and quick statistics.</p>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ total_reports }}</h4>
+                        <p>Total Reports</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-file-alt fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ pending_reports }}</h4>
+                        <p>Pending Review</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ verified_reports }}</h4>
+                        <p>Verified</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-check-circle fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ resolved_reports }}</h4>
+                        <p>Resolved</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-flag-checkered fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Quick Stats and Actions -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-rocket"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('admin_reports') }}" class="btn btn-outline-primary text-start">
+                        <i class="fas fa-list"></i> Manage Reports
+                        <span class="badge bg-warning float-end">{{ pending_reports }}</span>
+                    </a>
+                    <a href="{{ url_for('admin_map') }}" class="btn btn-outline-success text-start">
+                        <i class="fas fa-map"></i> View Map
+                    </a>
+                    <a href="{{ url_for('admin_analytics') }}" class="btn btn-outline-info text-start">
+                        <i class="fas fa-chart-line"></i> Analytics
+                    </a>
+                    <a href="{{ url_for('admin_users') }}" class="btn btn-outline-warning text-start">
+                        <i class="fas fa-users"></i> User Management
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- System Status -->
+        <div class="card mt-4">
+            <div class="card-header bg-secondary text-white">
+                <h5><i class="fas fa-info-circle"></i> System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>NLP Classification:</strong>
+                    <span class="badge bg-success">Active</span>
+                </div>
+                <div class="mb-2">
+                    <strong>Database:</strong>
+                    <span class="badge bg-success">Connected</span>
+                </div>
+                <div class="mb-2">
+                    <strong>File Uploads:</strong>
+                    <span class="badge bg-success">Enabled</span>
+                </div>
+                <div class="mb-2">
+                    <strong>Map Services:</strong>
+                    <span class="badge bg-success">Online</span>
+                </div>
+                <div>
+                    <strong>Total Users:</strong>
+                    <span class="badge bg-info">{{ total_users }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Reports and Charts -->
+    <div class="col-md-8">
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5><i class="fas fa-chart-pie"></i> Category Distribution</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if category_stats %}
+                        <div class="chart-container">
+                            <canvas id="categoryChart" width="400" height="200"></canvas>
+                        </div>
+                        {% else %}
+                        <p class="text-muted text-center">No category data available</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-header bg-warning text-white">
+                        <h5><i class="fas fa-chart-bar"></i> Recent Activity</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if recent_reports %}
+                        <div class="list-group list-group-flush">
+                            {% for report in recent_reports %}
+                            <div class="list-group-item px-0">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">{{ report.title }}</h6>
+                                    <small>{{ report.created_at.strftime('%m/%d') }}</small>
+                                </div>
+                                <p class="mb-1 small text-muted">{{ report.description[:80] }}...</p>
+                                <small>
+                                    <span class="badge bg-info">{{ report.category|replace('_', ' ')|title }}</span>
+                                    <span class="badge bg-secondary">{{ report.district }}</span>
+                                    <span class="badge {% if report.status == 'pending' %}bg-warning{% elif report.status == 'verified' %}bg-info{% elif report.status == 'resolved' %}bg-success{% else %}bg-danger{% endif %}">
+                                        {{ report.status|title }}
+                                    </span>
+                                </small>
+                                <div class="mt-1">
+                                    <a href="{{ url_for('admin_report_detail', report_id=report.id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-muted text-center">No recent reports</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- District Overview -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5><i class="fas fa-map-marker-alt"></i> District Overview</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>District</th>
+                                <th>Total Reports</th>
+                                <th>Pending</th>
+                                <th>Resolved</th>
+                                <th>Resolution Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for district in district_stats %}
+                            <tr>
+                                <td>{{ district.name }}</td>
+                                <td>{{ district.total }}</td>
+                                <td>
+                                    <span class="badge bg-warning">{{ district.pending }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-success">{{ district.resolved }}</span>
+                                </td>
+                                <td>
+                                    {% set rate = (district.resolved / district.total * 100) if district.total > 0 else 0 %}
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar {% if rate > 70 %}bg-success{% elif rate > 40 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                             style="width: {{ rate }}%">
+                                            {{ "%.1f"|format(rate) }}%
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">No district data available</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Category distribution chart
+        {% if category_stats %}
+        const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+        const categoryChart = new Chart(categoryCtx, {
+            type: 'doughnut',
+            data: {
+                labels: [
+                    {% for cat, count in category_stats %}
+                        '{{ cat|replace("_", " ")|title }}'{% if not loop.last %},{% endif %}
+                    {% endfor %}
+                ],
+                datasets: [{
+                    data: [
+                        {% for cat, count in category_stats %}
+                            {{ count }}{% if not loop.last %},{% endif %}
+                        {% endfor %}
+                    ],
+                    backgroundColor: [
+                        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                        '#9966FF', '#FF9F40', '#C9CBCF'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+        {% endif %}
+    });
+</script>
+{% endblock %}

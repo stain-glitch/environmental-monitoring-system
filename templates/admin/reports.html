@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Reports - Environmental Monitoring{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-list"></i> Manage Reports</h2>
+            <div class="btn-group">
+                <button class="btn btn-outline-primary" onclick="exportReport('pdf')">
+                    <i class="fas fa-file-pdf"></i> Export PDF
+                </button>
+                <button class="btn btn-outline-success" onclick="exportReport('csv')">
+                    <i class="fas fa-file-csv"></i> Export CSV
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label for="statusFilter" class="form-label">Status</label>
+                <select class="form-select" id="statusFilter" name="status" onchange="this.form.submit()">
+                    <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="verified" {% if status_filter == 'verified' %}selected{% endif %}>Verified</option>
+                    <option value="resolved" {% if status_filter == 'resolved' %}selected{% endif %}>Resolved</option>
+                    <option value="unresolved" {% if status_filter == 'unresolved' %}selected{% endif %}>Unresolved</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="districtFilter" class="form-label">District</label>
+                <select class="form-select" id="districtFilter" name="district" onchange="this.form.submit()">
+                    <option value="all">All Districts</option>
+                    {% for district in config.MALAWI_DISTRICTS %}
+                    <option value="{{ district }}" {% if district_filter == district %}selected{% endif %}>{{ district }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="dateFrom" class="form-label">From Date</label>
+                <input type="date" class="form-control" id="dateFrom" name="date_from">
+            </div>
+            <div class="col-md-3">
+                <label for="dateTo" class="form-label">To Date</label>
+                <input type="date" class="form-control" id="dateTo" name="date_to">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Apply Filters</button>
+                <a href="{{ url_for('admin_reports') }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Reports Table -->
+<div class="card">
+    <div class="card-body">
+        {% if reports.items %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>District</th>
+                        <th>Status</th>
+                        <th>Reporter</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in reports.items %}
+                    <tr>
+                        <td>
+                            <strong>{{ report.title }}</strong>
+                            {% if report.photo_path %}
+                            <i class="fas fa-camera text-muted ms-1" title="Has photo"></i>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-info">{{ report.category|replace('_', ' ')|title }}</span>
+                            <br>
+                            <small class="text-muted">{{ (report.confidence_score * 100)|round }}% conf</small>
+                        </td>
+                        <td>{{ report.district }}</td>
+                        <td>
+                            {% if report.status == 'pending' %}
+                                <span class="badge bg-warning">Pending</span>
+                            {% elif report.status == 'verified' %}
+                                <span class="badge bg-info">Verified</span>
+                            {% elif report.status == 'resolved' %}
+                                <span class="badge bg-success">Resolved</span>
+                            {% else %}
+                                <span class="badge bg-danger">Unresolved</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ report.reporter.username }}</td>
+                        <td>{{ report.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('admin_report_detail', report_id=report.id) }}" 
+                                   class="btn btn-outline-primary" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if report.status == 'pending' %}
+                                <button class="btn btn-outline-success" title="Verify" 
+                                        onclick="updateReportStatus({{ report.id }}, 'verified')">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('admin_report_detail', report_id=report.id) }}" 
+                                class="btn btn-outline-primary" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if report.status == 'pending' %}
+                                <button class="btn btn-outline-success" title="Quick Verify" 
+                                        onclick="quickVerify({{ report.id }})">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                <button class="btn btn-outline-danger" title="Quick Reject" 
+                                        onclick="quickReject({{ report.id }})">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <nav aria-label="Report pagination">
+            <ul class="pagination justify-content-center">
+                {% if reports.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('admin_reports', page=reports.prev_num, status=status_filter, district=district_filter) }}">Previous</a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in reports.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=3) %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == reports.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('admin_reports', page=page_num, status=status_filter, district=district_filter) }}">{{ page_num }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if reports.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('admin_reports', page=reports.next_num, status=status_filter, district=district_filter) }}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+            <h4>No reports found</h4>
+            <p class="text-muted">No reports match your current filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateReportStatus(reportId, status) {
+    if (confirm('Are you sure you want to update this report status?')) {
+        // This would typically be an API call to update the status
+        window.location.href = `/admin/report/${reportId}`;
+    }
+}
+
+function quickVerify(reportId) {
+    if (confirm('Are you sure you want to verify this report?')) {
+        updateReportStatus(reportId, 'verified', 'Report verified via quick action.');
+    }
+}
+
+function quickReject(reportId) {
+    if (confirm('Are you sure you want to reject this report?')) {
+        updateReportStatus(reportId, 'unresolved', 'Report rejected via quick action. Requires more evidence.');
+    }
+}
+
+function updateReportStatus(reportId, status, notes = '') {
+    fetch(`/admin/report/${reportId}/quick-update`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            status: status,
+            admin_notes: notes
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error updating report: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating report');
+    });
+}
+</script>
+{% endblock %}

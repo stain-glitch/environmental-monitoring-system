@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Citizen Dashboard - Environmental Monitoring{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-tachometer-alt"></i> Citizen Dashboard</h2>
+        <p class="text-muted">Welcome, {{ current_user.username }}! Here's your reporting overview.</p>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.total }}</h4>
+                        <p>Total Reports</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-file-alt fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.pending }}</h4>
+                        <p>Pending</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.verified }}</h4>
+                        <p>Verified</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-check-circle fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 mb-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.resolved }}</h4>
+                        <p>Resolved</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="fas fa-flag-checkered fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Quick Actions -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-plus-circle"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body text-center">
+                <a href="{{ url_for('report_incident') }}" class="btn btn-success btn-lg mb-2 w-100">
+                    <i class="fas fa-plus"></i> Report New Incident
+                </a>
+                <a href="{{ url_for('report_history') }}" class="btn btn-outline-primary mb-2 w-100">
+                    <i class="fas fa-history"></i> View Report History
+                </a>
+                <a href="{{ url_for('citizen_map') }}" class="btn btn-outline-info w-100">
+                    <i class="fas fa-map"></i> View District Map
+                </a>
+            </div>
+        </div>
+
+        <!-- District Info -->
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-map-marker-alt"></i> District Information</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Your District:</strong> {{ current_user.district }}</p>
+                <p><strong>Role:</strong> {{ current_user.role|title }}</p>
+                <p><strong>Member Since:</strong> {{ current_user.created_at.strftime('%Y-%m-%d') }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Reports -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5><i class="fas fa-history"></i> Recent Reports</h5>
+            </div>
+            <div class="card-body">
+                {% if reports %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Category</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for report in reports %}
+                            <tr>
+                                <td>{{ report.title }}</td>
+                                <td>
+                                    <span class="badge bg-info">{{ report.category|replace('_', ' ')|title }}</span>
+                                </td>
+                                <td>
+                                    {% if report.status == 'pending' %}
+                                        <span class="badge bg-warning">Pending</span>
+                                    {% elif report.status == 'verified' %}
+                                        <span class="badge bg-info">Verified</span>
+                                    {% elif report.status == 'resolved' %}
+                                        <span class="badge bg-success">Resolved</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">Unresolved</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ report.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" 
+                                            onclick="showReportDetails({{ report.id }})">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted text-center">No reports submitted yet.</p>
+                <div class="text-center">
+                    <a href="{{ url_for('report_incident') }}" class="btn btn-primary">Submit Your First Report</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Report Details Modal -->
+<div class="modal fade" id="reportDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Report Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="reportDetailsContent">
+                <!-- Content will be loaded via JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showReportDetails(reportId) {
+    fetch(`/api/report/${reportId}`)
+        .then(response => response.json())
+        .then(report => {
+            const content = `
+                <h6>${report.title}</h6>
+                <p><strong>Description:</strong> ${report.description}</p>
+                <p><strong>Category:</strong> <span class="badge bg-info">${report.category.replace('_', ' ').toUpperCase()}</span></p>
+                <p><strong>Confidence Score:</strong> ${(report.confidence_score * 100).toFixed(1)}%</p>
+                <p><strong>Location:</strong> ${report.latitude.toFixed(4)}, ${report.longitude.toFixed(4)}</p>
+                <p><strong>District:</strong> ${report.district}</p>
+                <p><strong>Status:</strong> <span class="badge ${getStatusBadgeClass(report.status)}">${report.status.toUpperCase()}</span></p>
+                <p><strong>Date Reported:</strong> ${new Date(report.created_at).toLocaleString()}</p>
+                ${report.admin_notes ? `<p><strong>Admin Notes:</strong> ${report.admin_notes}</p>` : ''}
+                ${report.verified_at ? `<p><strong>Verified At:</strong> ${new Date(report.verified_at).toLocaleString()}</p>` : ''}
+            `;
+            document.getElementById('reportDetailsContent').innerHTML = content;
+            new bootstrap.Modal(document.getElementById('reportDetailsModal')).show();
+        })
+        .catch(error => {
+            console.error('Error loading report details:', error);
+            alert('Error loading report details');
+        });
+}
+
+function getStatusBadgeClass(status) {
+    const classes = {
+        'pending': 'bg-warning',
+        'verified': 'bg-info',
+        'resolved': 'bg-success',
+        'unresolved': 'bg-danger'
+    };
+    return classes[status] || 'bg-secondary';
+}
+</script>
+{% endblock %}
